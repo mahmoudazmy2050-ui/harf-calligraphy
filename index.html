@@ -67,7 +67,7 @@ h1,h2,h3{font-family:'Aref Ruqaa',serif;font-weight:700;line-height:1.05}
 .p-gold{background:var(--gold);color:var(--ink)}
 .p-ink{background:#1b1510;color:var(--paper);outline:1px solid rgba(243,234,216,.25);outline-offset:-14px}
 .p-red{background:var(--red);color:var(--paper)}
-.big{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(190px,44vw,760px);color:var(--paper);pointer-events:none;will-change:transform,opacity;z-index:3;text-shadow:0 10px 60px rgba(0,0,0,.4)}
+.big{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(190px,44vw,760px);color:var(--paper);pointer-events:none;will-change:transform,opacity;z-index:3;}
 .sub{position:absolute;inset-inline:0;bottom:18vh;text-align:center;color:var(--gold);font-size:clamp(14px,1.7vw,22px);letter-spacing:.04em;z-index:3}
 .gfade{position:absolute;inset:0;background:var(--gold);opacity:0;z-index:4;pointer-events:none}
 .hint{position:absolute;inset-inline:0;bottom:5vh;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--paper);font-size:14px;z-index:3}
@@ -82,7 +82,7 @@ h1,h2,h3{font-family:'Aref Ruqaa',serif;font-weight:700;line-height:1.05}
 /* SCRIPT SCREENS */
 .scr{min-height:100vh;display:grid;align-content:center;justify-items:center;gap:3vh;padding:var(--pad);text-align:center;overflow:hidden;position:relative}
 .scr .tag{font-family:Cairo;font-weight:800;letter-spacing:.2em;font-size:clamp(14px,1.6vw,20px)}
-.scr .word{font-size:clamp(120px,30vw,520px);line-height:1.1;will-change:transform,clip-path}
+.scr .word{font-size:clamp(120px,30vw,520px);line-height:1.1;will-change:transform,opacity}
 .scr .line{font-size:clamp(16px,1.9vw,26px);max-width:34ch;opacity:.9}
 .s-ruqaa{background:var(--ink);color:var(--paper)}
 .s-ruqaa .tag{color:var(--gold)}
@@ -135,12 +135,14 @@ h1,h2,h3{font-family:'Aref Ruqaa',serif;font-weight:700;line-height:1.05}
 
 /* v2: stacked sticky cards for soft hand-over between sections */
 .tun-pin{background:#120b07}
-.stmt,.scr{position:sticky;top:0;border-radius:36px 36px 0 0;box-shadow:0 -30px 80px rgba(0,0,0,.28)}
+.stmt,.scr{position:sticky;top:0;border-radius:36px 36px 0 0;box-shadow:0 -10px 24px rgba(0,0,0,.22)}
 .stmt{z-index:2}.s-ruqaa{z-index:3}.s-naskh{z-index:4}.s-kufi{z-index:5}
 .name,.nums,.steps,.where,.foot{position:relative;z-index:6}
 .name{border-radius:36px 36px 0 0;margin-top:-36px}
 html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-stopped{overflow:hidden}
-.big{will-change:transform,opacity,filter}
+.big{will-change:transform,opacity}
+.scr .word{will-change:transform,opacity}
+.stmt,.scr{contain:paint}
 @media(max-width:720px){.stmt,.scr{border-radius:24px 24px 0 0}}
 </style>
 </head>
@@ -293,7 +295,7 @@ var hasGS=!!(window.gsap&&window.ScrollTrigger);
 var lenis=null;
 if(hasGS)gsap.registerPlugin(ScrollTrigger);
 if(window.Lenis&&!reduce){
-  lenis=new Lenis({lerp:.075,wheelMultiplier:.9,smoothWheel:true,syncTouch:false});
+  lenis=new Lenis({lerp:.1,wheelMultiplier:1,smoothWheel:true,syncTouch:false});
   if(hasGS){lenis.on('scroll',ScrollTrigger.update);gsap.ticker.add(function(t){lenis.raf(t*1000)});gsap.ticker.lagSmoothing(0)}
   else{(function r(t){lenis.raf(t);requestAnimationFrame(r)})(0)}
 }
@@ -309,8 +311,7 @@ addEventListener('scroll',readP,{passive:true});addEventListener('resize',readP)
 function overlay(p){
   var t=ss(0,.09,p);
   big.style.opacity=(1-t).toFixed(3);
-  big.style.transform='scale('+(1+t*1.8).toFixed(3)+')';
-  big.style.filter='blur('+(t*14).toFixed(1)+'px)';
+  big.style.transform='scale('+(1+t*1.1).toFixed(3)+') translateZ(0)';
   sub.style.opacity=(1-ss(0,.05,p)).toFixed(3);
   hint.style.opacity=(1-ss(0,.03,p)).toFixed(3);
   gf.style.opacity=ss(.9,.99,p).toFixed(3);
@@ -320,17 +321,20 @@ function overlay(p){
 var canvas=$('#gl'),GL=null;
 function initGL(){
   var THREE=window.THREE;if(!THREE)return;
-  var r;try{r=new THREE.WebGLRenderer({canvas:canvas,antialias:!coarse,alpha:false,powerPreference:'high-performance'})}catch(e){return}
-  var DPR=Math.min(devicePixelRatio||1,coarse?1.5:2);
+  var r;try{r=new THREE.WebGLRenderer({canvas:canvas,antialias:false,alpha:false,powerPreference:'high-performance',stencil:false})}catch(e){return}
+  var QL=[Math.min(devicePixelRatio||1,coarse?1.25:1.5),1,.75],qi=0,DPR=QL[0];
   r.setPixelRatio(DPR);r.setSize(innerWidth,innerHeight,false);r.setClearColor(0x120b07,1);
   var scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x120b07,.045);
   var cam=new THREE.PerspectiveCamera(coarse?64:54,innerWidth/innerHeight,.1,120);
 
-  var SPACING=7,N=13;
+  var SPACING=7,N=coarse?10:13;
   // path the camera flies along: gentle S-curve
   var pts=[];for(var i=0;i<=N+1;i++)pts.push(new THREE.Vector3(Math.sin(i*.9)*1.1,Math.cos(i*.7)*.5,-i*SPACING));
   var curve=new THREE.CatmullRomCurve3(pts,false,'catmullrom',.5);
 
+  var TB=300,tab=new Float32Array((TB+1)*3);for(var q=0;q<=TB;q++){var qp=curve.getPoint(q/TB);tab[q*3]=qp.x;tab[q*3+1]=qp.y;tab[q*3+2]=qp.z}
+  function at(t,o){var f=clamp(t,0,1)*TB,i0=Math.min(TB-1,f|0),u=f-i0,a=i0*3,b=a+3;o[0]=tab[a]+(tab[b]-tab[a])*u;o[1]=tab[a+1]+(tab[b+1]-tab[a+1])*u;o[2]=tab[a+2]+(tab[b+2]-tab[a+2])*u}
+  var P0=[0,0,0],P1=[0,0,0];
   // letter cards
   var defs=[
    ['ا','Aref Ruqaa','#f3ead8','#0e0b09'],['ب','Reem Kufi','#d9a21b','#0e0b09'],['ج','Amiri','#1b1510','#f3ead8'],
@@ -341,16 +345,16 @@ function initGL(){
     var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');
     x.fillStyle=bg;x.fillRect(0,0,w,h);
     // paper grain
-    for(var k=0;k<(coarse?300:900);k++){x.fillStyle='rgba(120,90,50,'+(Math.random()*.06)+')';x.fillRect(Math.random()*w,Math.random()*h,1.5,1.5)}
+    for(var k=0;k<(coarse?150:400);k++){x.fillStyle='rgba(120,90,50,'+(Math.random()*.06)+')';x.fillRect(Math.random()*w,Math.random()*h,1.5,1.5)}
     x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';x.direction='rtl';
     x.font=(weight||'700')+' '+fs+'px "'+font+'"';x.fillText(ch,w/2,h*0.54);
-    var t=new THREE.CanvasTexture(c);t.anisotropy=4;t.minFilter=THREE.LinearMipmapLinearFilter;if(THREE.sRGBEncoding)t.encoding=THREE.sRGBEncoding;return t}
+    var t=new THREE.CanvasTexture(c);t.anisotropy=1;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;if(THREE.sRGBEncoding)t.encoding=THREE.sRGBEncoding;return t}
   var cards=[];
   function addCard(t,w,h,pos,rot,phase){
     var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,fog:true,side:THREE.DoubleSide}));
     m.position.copy(pos);m.rotation.set(rot[0],rot[1],rot[2]);m.userData={base:pos.clone(),rot:rot.slice(),ph:phase};
     scene.add(m);cards.push(m);return m}
-  var TW=coarse?384:512,TH=coarse?480:640;
+  var TW=coarse?256:384,TH=coarse?320:480;
   for(var i=0;i<N;i++){
     var d=defs[i%defs.length];
     var t=Math.min(.999,(i+1.3)/(N+1));
@@ -363,14 +367,14 @@ function initGL(){
   }
   // final wide card the camera flies into
   var endT=curve.getPoint(.985);
-  var wc=document.createElement('canvas');wc.width=1024;wc.height=576;var wx=wc.getContext('2d');
-  wx.fillStyle='#f3ead8';wx.fillRect(0,0,1024,576);wx.fillStyle='#0e0b09';wx.textAlign='center';wx.textBaseline='middle';wx.direction='rtl';wx.font='700 230px "Aref Ruqaa"';wx.fillText('ابدأ بحرف',512,300);
+  var wc=document.createElement('canvas');wc.width=768;wc.height=432;var wx=wc.getContext('2d');
+  wx.fillStyle='#f3ead8';wx.fillRect(0,0,768,432);wx.fillStyle='#0e0b09';wx.textAlign='center';wx.textBaseline='middle';wx.direction='rtl';wx.font='700 172px "Aref Ruqaa"';wx.fillText('ابدأ بحرف',384,225);
   var wt=new THREE.CanvasTexture(wc);if(THREE.sRGBEncoding)wt.encoding=THREE.sRGBEncoding;
   var endCard=new THREE.Mesh(new THREE.PlaneGeometry(9,5.06),new THREE.MeshBasicMaterial({map:wt,transparent:true,fog:true}));
   endCard.position.set(endT.x,endT.y,endT.z-2.5);scene.add(endCard);
 
   // gold dust: soft round points across the volume (parallax comes from camera motion)
-  var CN=coarse?500:1400,pa=new Float32Array(CN*3),ps=new Float32Array(CN);
+  var CN=coarse?220:650,pa=new Float32Array(CN*3),ps=new Float32Array(CN);
   for(var j=0;j<CN;j++){pa[j*3]=(Math.random()-.5)*26;pa[j*3+1]=(Math.random()-.5)*14;pa[j*3+2]=-Math.random()*(N+2)*SPACING;ps[j]=Math.random()}
   var pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pa,3));pg.setAttribute('aSeed',new THREE.BufferAttribute(ps,1));
   var pm=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uT:{value:0},uPx:{value:DPR*(coarse?1.6:2.4)}},
@@ -383,39 +387,41 @@ function initGL(){
   addEventListener('pointermove',function(e){tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2},{passive:true});
   if(window.DeviceOrientationEvent&&coarse)addEventListener('deviceorientation',function(e){if(e.gamma!=null){tx=clamp(e.gamma/30,-1,1);ty=clamp((e.beta-45)/30,-1,1)}},{passive:true});
 
-  function resize(){r.setPixelRatio(Math.min(devicePixelRatio||1,coarse?1.5:2));r.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+  function setQ(i){qi=i;DPR=QL[i];pm.uniforms.uPx.value=DPR*(coarse?1.6:2.4);r.setPixelRatio(DPR);r.setSize(innerWidth,innerHeight,false)}
+  function resize(){r.setPixelRatio(DPR);r.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
   addEventListener('resize',resize);
-  var look=new THREE.Vector3(),last=performance.now(),acc=0;
+  var look=new THREE.Vector3(),last=performance.now(),acc=0,fN=0,fS=0,okRun=0,sx=0;
   GL={render:function(now){
-    var dt=Math.min(.05,(now-last)/1000);last=now;acc+=dt;
+    var raw=now-last,dt=Math.min(.05,raw/1000);last=now;acc+=dt;
+    if(raw<250&&Math.abs(target-cur)>.0008){fS+=raw;fN++;if(fN>=40){var av=fS/fN;fN=0;fS=0;if(av>22&&qi<QL.length-1){setQ(qi+1)}}}
     // critically damped follow: soft inertia on top of Lenis smoothing
-    var k=1-Math.exp(-dt*(reduce?60:5.5));cur+=(target-cur)*k;
+    var k=1-Math.exp(-dt*(reduce?60:11));cur+=(target-cur)*k;
     mx+=(tx-mx)*(1-Math.exp(-dt*3));my+=(ty-my)*(1-Math.exp(-dt*3));
     var e=cur*cur*(3-2*cur)*.35+cur*.65;           // gentle ease in/out of the whole flight
     var t=clamp(e*.985,0,.985);
-    var p=curve.getPoint(t),ahead=curve.getPoint(Math.min(1,t+.035));
-    cam.position.set(p.x+mx*.35,p.y-my*.22,p.z);
-    look.set(ahead.x+mx*.9,ahead.y-my*.5,ahead.z);cam.lookAt(look);
-    cam.rotation.z+=Math.sin(acc*.35)*.012+(ahead.x-p.x)*-.02;
+    at(t,P0);at(t+.035,P1);
+    cam.position.set(P0[0]+mx*.35,P0[1]-my*.22,P0[2]);
+    look.set(P1[0]+mx*.9,P1[1]-my*.5,P1[2]);cam.lookAt(look);
+    cam.rotation.z+=Math.sin(acc*.35)*.012+(P1[0]-P0[0])*-.02;
     // cards drift and fade as they pass the lens
     for(var i=0;i<cards.length;i++){var c=cards[i],u=c.userData;
-      c.position.y=u.base.y+Math.sin(acc*.5+u.ph)*.12;
-      c.rotation.z=u.rot[2]+Math.sin(acc*.35+u.ph)*.03;
       var dz=cam.position.z-c.position.z; // >0 means card is ahead
-      c.material.opacity=ss(-1.2,.6,dz)*1; if(dz<-1.2)c.material.opacity=0;
-      c.visible=dz>-1.5&&dz<46;}
+      c.visible=dz>-1.5&&dz<46;if(!c.visible)continue;
+      c.position.y=u.base.y+Math.sin(acc*.5+u.ph)*.12;c.rotation.z=u.rot[2]+Math.sin(acc*.35+u.ph)*.03;
+      c.material.opacity=ss(-1.2,.6,dz);}
     endCard.material.opacity=1;
     pm.uniforms.uT.value=acc;
     overlay(cur);
     r.render(scene,cam);
   }};
 }
-function frame(now){
-  if(GL){if(heroOn||Math.abs(target-cur)>.001)GL.render(now)}
+var idleT=0;
+function step(now){
+  if(document.hidden)return;
+  if(GL){var mv=Math.abs(target-cur)>.0008;if(heroOn){if(mv||now-idleT>33){idleT=now;GL.render(now)}}else if(mv)GL.render(now)}
   else{cur+=(target-cur)*.1;overlay(cur)}
-  requestAnimationFrame(frame);
 }
-function start(){initGL();requestAnimationFrame(frame)}
+function start(){initGL();if(hasGS&&lenis){gsap.ticker.add(function(t){step(t*1000)})}else{(function f(n){step(n);requestAnimationFrame(f)})(performance.now())}}
 // fonts must be ready before drawing letters into textures
 if(document.fonts&&document.fonts.load){
   Promise.all(['Aref Ruqaa','Reem Kufi','Amiri','Katibeh','Rakkas','Lalezar'].map(function(f){return document.fonts.load('700 100px "'+f+'"','احبرفعمجتكسل')})).then(start,start);
@@ -426,23 +432,23 @@ if(hasGS&&!reduce){
   // statement: words rise one by one, tied to scroll
   var words=$$('.words span');
   gsap.set(words,{yPercent:90,opacity:0});
-  gsap.to(words,{yPercent:0,opacity:1,ease:'none',stagger:.18,scrollTrigger:{trigger:'.stmt',start:'top 70%',end:'top 5%',scrub:1}});
+  gsap.to(words,{yPercent:0,opacity:1,ease:'none',stagger:.18,scrollTrigger:{trigger:'.stmt',start:'top 70%',end:'top 5%',scrub:.5}});
   // script screens: sticky cards stack; the word wipes and drifts with scroll
   $$('.scr').forEach(function(s){
-    var w=$('.word',s),tl=gsap.timeline({scrollTrigger:{trigger:s,start:'top 85%',end:'top 10%',scrub:1.2}});
-    tl.fromTo(w,{clipPath:'inset(0 0 0 100%)',scale:.9,yPercent:12},{clipPath:'inset(0 0 0 0%)',scale:1,yPercent:0,ease:'power2.out'},0)
+    var w=$('.word',s),tl=gsap.timeline({scrollTrigger:{trigger:s,start:'top 85%',end:'top 10%',scrub:.6}});
+    tl.fromTo(w,{opacity:0,scale:.92,yPercent:12},{opacity:1,scale:1,yPercent:0,ease:'power2.out'},0)
       .fromTo($$('.tag,.line',s),{y:50,opacity:0},{y:0,opacity:1,stagger:.2,ease:'power2.out'},.25);
-    gsap.to(w,{yPercent:-10,scale:1.06,ease:'none',scrollTrigger:{trigger:s,start:'top 10%',end:'bottom top',scrub:1}});
+    gsap.to(w,{yPercent:-10,scale:1.06,ease:'none',scrollTrigger:{trigger:s,start:'top 10%',end:'bottom top',scrub:.5}});
   });
-  gsap.fromTo('.name h2,.name input,.hintt',{y:60,opacity:0},{y:0,opacity:1,stagger:.1,ease:'power2.out',scrollTrigger:{trigger:'.name',start:'top 85%',end:'top 35%',scrub:1}});
-  gsap.fromTo('.trio div',{y:110,opacity:0},{y:0,opacity:1,stagger:.12,ease:'power2.out',scrollTrigger:{trigger:'.name',start:'top 55%',end:'top 0%',scrub:1}});
+  gsap.fromTo('.name h2,.name input,.hintt',{y:60,opacity:0},{y:0,opacity:1,stagger:.1,ease:'power2.out',scrollTrigger:{trigger:'.name',start:'top 85%',end:'top 35%',scrub:.5}});
+  gsap.fromTo('.trio div',{y:110,opacity:0},{y:0,opacity:1,stagger:.12,ease:'power2.out',scrollTrigger:{trigger:'.name',start:'top 55%',end:'top 0%',scrub:.5}});
   $$('[data-n]').forEach(function(b){var to=+b.dataset.n,o={v:0};
-    gsap.to(o,{v:to,ease:'none',onUpdate:function(){b.textContent=ar(Math.round(o.v))},scrollTrigger:{trigger:'.nums',start:'top 80%',end:'top 20%',scrub:1}})});
-  gsap.fromTo('.nums > div',{y:90,opacity:0},{y:0,opacity:1,stagger:.12,ease:'power2.out',scrollTrigger:{trigger:'.nums',start:'top 85%',end:'top 30%',scrub:1}});
-  gsap.fromTo('.steps h2',{x:90,opacity:0},{x:0,opacity:1,ease:'power2.out',scrollTrigger:{trigger:'.steps',start:'top 80%',end:'top 35%',scrub:1}});
-  gsap.fromTo('.steps li',{y:100,opacity:0},{y:0,opacity:1,stagger:.15,ease:'power2.out',scrollTrigger:{trigger:'.steps',start:'top 70%',end:'top 15%',scrub:1}});
-  gsap.fromTo('.info > *',{y:60,opacity:0},{y:0,opacity:1,stagger:.1,ease:'power2.out',scrollTrigger:{trigger:'.where',start:'top 75%',end:'top 25%',scrub:1}});
-  gsap.fromTo('.fbig',{yPercent:35,opacity:0},{yPercent:0,opacity:1,ease:'power2.out',scrollTrigger:{trigger:'.foot',start:'top 95%',end:'top 40%',scrub:1}});
+    gsap.to(o,{v:to,ease:'none',onUpdate:function(){b.textContent=ar(Math.round(o.v))},scrollTrigger:{trigger:'.nums',start:'top 80%',end:'top 20%',scrub:.5}})});
+  gsap.fromTo('.nums > div',{y:90,opacity:0},{y:0,opacity:1,stagger:.12,ease:'power2.out',scrollTrigger:{trigger:'.nums',start:'top 85%',end:'top 30%',scrub:.5}});
+  gsap.fromTo('.steps h2',{x:90,opacity:0},{x:0,opacity:1,ease:'power2.out',scrollTrigger:{trigger:'.steps',start:'top 80%',end:'top 35%',scrub:.5}});
+  gsap.fromTo('.steps li',{y:100,opacity:0},{y:0,opacity:1,stagger:.15,ease:'power2.out',scrollTrigger:{trigger:'.steps',start:'top 70%',end:'top 15%',scrub:.5}});
+  gsap.fromTo('.info > *',{y:60,opacity:0},{y:0,opacity:1,stagger:.1,ease:'power2.out',scrollTrigger:{trigger:'.where',start:'top 75%',end:'top 25%',scrub:.5}});
+  gsap.fromTo('.fbig',{yPercent:35,opacity:0},{yPercent:0,opacity:1,ease:'power2.out',scrollTrigger:{trigger:'.foot',start:'top 95%',end:'top 40%',scrub:.5}});
   addEventListener('load',function(){ScrollTrigger.refresh()});
 }
 
